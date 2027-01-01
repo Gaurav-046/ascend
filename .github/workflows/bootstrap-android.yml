@@ -1,0 +1,42 @@
+name: Bootstrap Android platform files
+
+# Manual workflow: generates app/android/ with `flutter create` on a runner that
+# has the Flutter SDK, because the developer machine does not install Flutter.
+# Download the artifact, commit app/android, then the APK workflow can run.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap-android:
+    name: Create app/android and upload it
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android platform folder
+        working-directory: app
+        run: |
+          flutter create --platforms=android .
+          # flutter create adds a template widget test that points at MyApp.
+          # This project uses AscendApp, so remove the template test.
+          rm -f test/widget_test.dart
+          ls -la android
+
+      - name: Upload app/android as an artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-platform-files
+          path: app/android
+          if-no-files-found: error
+          retention-days: 30
