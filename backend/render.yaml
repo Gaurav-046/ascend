@@ -12,6 +12,10 @@ services:
     envVars:
       - key: APP_ENV
         value: production
+      # MONETIZATION (testing phase): this is the single flag for the API.
+      # "false" = testing build: every authenticated user is treated as
+      # premium, all features are free, no ads or billing are called.
+      # Change the value below to "true" when you are ready to launch.
       - key: MONETIZATION_ENABLED
         value: "false"
       - key: DATABASE_URL

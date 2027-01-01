@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"ascend/backend/internal/auth"
+	"ascend/backend/internal/config"
 	"ascend/backend/internal/xp"
 )
 
@@ -291,6 +292,11 @@ func (s *Server) premiumSummary(ctx context.Context, uid string) (active bool, u
 		source = &src
 	}
 	if until != nil && until.After(now) {
+		active = true
+	}
+	// Testing phase: while monetization is off every authenticated user is
+	// premium, so the player card reports active = true with no paywall.
+	if !config.MonetizationEnabled {
 		active = true
 	}
 	return active, until, source, nil

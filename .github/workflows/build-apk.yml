@@ -2,6 +2,13 @@ name: Build Android APK
 
 # Builds a release APK in the cloud on every push to main (and on demand).
 # Download the artifact "ascend-release-apk" from the run page.
+#
+# MONETIZATION (testing phase): this workflow always builds with
+# MONETIZATION_ENABLED=false. Ads, credits and subscription screens stay
+# hidden and every feature is free. When you are ready to launch, change the
+# MONETIZATION_ENABLED value in the build config step below from "false" to
+# "true" (one value, nothing else). The backend flag is the matching env var
+# MONETIZATION_ENABLED in backend/render.yaml.
 
 on:
   push:
@@ -62,6 +69,8 @@ jobs:
               "SUPABASE_ANON_KEY": os.environ["SUPABASE_ANON_KEY"],
               "API_CERT_PINS": os.environ.get("API_CERT_PINS", ""),
               "STRICT_PINNING": False,
+              # Testing phase default. Flip to "true" to launch monetization.
+              "MONETIZATION_ENABLED": "false",
           }
           with open("env/build.json", "w") as f:
               json.dump(cfg, f, indent=2)

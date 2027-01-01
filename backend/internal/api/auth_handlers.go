@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"ascend/backend/internal/auth"
+	"ascend/backend/internal/config"
 )
 
 // userJSON is the profile object returned by /v1/auth/* and /v1/me.
@@ -70,7 +71,9 @@ func (s *Server) loadUser(ctx context.Context, userID string) (*userJSON, error)
 		return nil, err
 	}
 	u.PremiumUntil = until
-	u.Premium = until != nil && until.After(time.Now().UTC())
+	// Testing phase: while monetization is off every authenticated user is
+	// premium. The signed claim and /v1/me therefore report premium = true.
+	u.Premium = !config.MonetizationEnabled || (until != nil && until.After(time.Now().UTC()))
 	return u, nil
 }
 
