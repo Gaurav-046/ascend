@@ -1,0 +1,198 @@
+name: CI
+
+# Lint, test, build, dependency scan. Any HIGH or CRITICAL finding fails the
+# run. Merges are blocked by GitHub branch protection on the `ci-ok` job plus
+# the required checks (see docs/security-hardening.md).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GO_VERSION: "1.23"
+  FLUTTER_VERSION: "3.24.5"
+  GITLEAKS_VERSION: "8.21.2"
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # 1. Secrets: block hardcoded keys, tokens and private keys
+  # ---------------------------------------------------------------------------
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin gitleaks
+      - name: Scan full history and working tree
+        run: gitleaks detect --source . --config .gitleaks.toml --redact --no-banner --log-opts="--all"
+
+  # ---------------------------------------------------------------------------
+  # 2. Go backend: format, vet, test, build, govulncheck
+  # ---------------------------------------------------------------------------
+  backend:
+    name: Backend (Go) lint, test, build, vuln scan
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: gofmt
+        run: |
+          out="$(gofmt -l .)"
+          if [ -n "$out" ]; then echo "gofmt needed:"; echo "$out"; exit 1; fi
+      - name: go vet
+        run: go vet ./...
+      - name: go test
+        run: go test ./... -race -count=1
+      - name: go build
+        run: go build ./...
+      - name: govulncheck (blocking)
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          "$(go env GOPATH)/bin/govulncheck" ./...
+
+  # ---------------------------------------------------------------------------
+  # 3. Container image scan (Trivy). Runs once backend/Dockerfile exists.
+  # ---------------------------------------------------------------------------
+  container-scan:
+    name: Container image scan (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for Dockerfile
+        id: docker
+        run: |
+          if [ -f backend/Dockerfile ]; then echo "exists=yes" >> "$GITHUB_OUTPUT"; else echo "exists=no" >> "$GITHUB_OUTPUT"; fi
+      - name: Install Trivy
+        if: steps.docker.outputs.exists == 'yes'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget gnupg apt-transport-https
+          wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | gpg --dearmor | sudo tee /usr/share/keyrings/trivy.gpg > /dev/null
+          echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb generic main" | sudo tee /etc/apt/sources.list.d/trivy.list
+          sudo apt-get update
+          sudo apt-get install -y trivy
+      - name: Build image
+        if: steps.docker.outputs.exists == 'yes'
+        run: docker build -t ascend-api:ci backend
+      - name: Scan image, fail on HIGH/CRITICAL
+        if: steps.docker.outputs.exists == 'yes'
+        run: trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress ascend-api:ci
+      - name: Skip note
+        if: steps.docker.outputs.exists != 'yes'
+        run: echo "No backend/Dockerfile yet. Container scan will run when the Go service lands."
+
+  # ---------------------------------------------------------------------------
+  # 4. Flutter client: analyze, test, dependency scan, release build check
+  # ---------------------------------------------------------------------------
+  flutter:
+    name: Flutter analyze, test, dependency scan
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Install dependencies (creates pubspec.lock)
+        run: flutter pub get
+      - name: flutter analyze
+        run: flutter analyze --no-fatal-infos
+      - name: flutter test
+        run: |
+          if [ -d test ]; then
+            flutter test
+          else
+            echo "No Flutter tests yet (screen widgets have no test/ folder)."
+          fi
+      - name: Install Trivy
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget gnupg apt-transport-https
+          wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | gpg --dearmor | sudo tee /usr/share/keyrings/trivy.gpg > /dev/null
+          echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb generic main" | sudo tee /etc/apt/sources.list.d/trivy.list
+          sudo apt-get update
+          sudo apt-get install -y trivy
+      - name: Dependency scan of pubspec.lock (fail on HIGH/CRITICAL)
+        run: trivy fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress pubspec.lock
+      - name: Release build (needs android/ or ios/ platform folders)
+        run: |
+          if [ -d android ] || [ -d ios ]; then
+            flutter build apk --release --obfuscate --split-debug-info=build/symbols/ci
+          else
+            echo "No android/ or ios/ platform folder yet. Run 'flutter create . --platforms=android,ios --org app.ascend --project-name ascend' in app/ first."
+          fi
+
+  # ---------------------------------------------------------------------------
+  # 5. Database: apply migrations and run the smoke test on PostgreSQL
+  # ---------------------------------------------------------------------------
+  database:
+    name: Database migrations and smoke test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ascend_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply migrations
+        run: |
+          for f in db/migrations/*.sql; do
+            echo "applying $f"
+            psql -h localhost -U postgres -d ascend_test -v ON_ERROR_STOP=1 -q -f "$f"
+          done
+      - name: Smoke test
+        run: |
+          psql -h localhost -U postgres -d ascend_test -v ON_ERROR_STOP=1 -q -f db/tests/smoke_test.sql | tee smoke.out
+          grep -q "ALL TESTS PASSED" smoke.out
+
+  # ---------------------------------------------------------------------------
+  # 6. Gate: one required check for branch protection
+  # ---------------------------------------------------------------------------
+  ci-ok:
+    name: CI gate
+    if: always()
+    needs: [secrets, backend, container-scan, flutter, database]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail if any job failed or was cancelled
+        run: |
+          echo '${{ toJSON(needs) }}'
+          if echo '${{ toJSON(needs) }}' | grep -Eq '"result": "(failure|cancelled|timed_out)"'; then
+            echo "One or more jobs failed."
+            exit 1
+          fi
+          echo "All jobs passed or were skipped."

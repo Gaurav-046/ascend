@@ -1,0 +1,16 @@
+# Local secret scan before every commit.
+# One-time setup on each machine:
+#   pip install pre-commit && pre-commit install
+# Then `git commit` runs gitleaks on the staged files and blocks on a finding.
+# The same scan runs in CI (.github/workflows/ci.yml, job `secrets`).
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.21.2
+    hooks:
+      - id: gitleaks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: detect-private-key
+      - id: check-added-large-files
+        args: ["--maxkb=1024"]

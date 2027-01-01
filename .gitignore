@@ -1,0 +1,22 @@
+# Secrets and local env files (never commit)
+.env
+.env.*
+app/env/*.json
+!app/env/*.example.json
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+key.properties
+google-services.json
+GoogleService-Info.plist
+
+# Build output and symbols
+app/build/
+app/.dart_tool/
+backend/bin/
+*.tar.gz
+
+# IDE / local agent state
+.freebuff/

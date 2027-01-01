@@ -1,0 +1,18 @@
+title = "Ascend gitleaks config"
+
+[extend]
+useDefault = true
+
+# The example env files hold placeholders only (YOUR_..., BASE64_SHA256_PIN...).
+# Real files (app/env/prod.json, .env, *.jks) are gitignored and must never be
+# committed. Everything else uses the full default gitleaks ruleset.
+[allowlist]
+description = "Placeholders in example files"
+paths = [
+  '''app/env/.*\.example\.json''',
+]
+regexes = [
+  '''YOUR_SUPABASE_ANON_KEY''',
+  '''YOUR-PROJECT''',
+  '''BASE64_SHA256_PIN''',
+]

@@ -1,0 +1,35 @@
+name: ascend
+description: "Ascend - Solo Leveling inspired fitness gamification client."
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # State management: Riverpod (see docs/mobile-client.md section 2).
+  flutter_riverpod: ^2.6.1
+  # Navigation
+  go_router: ^14.6.2
+  # HTTP with certificate pinning (dart:io adapter)
+  dio: ^5.7.0
+  # Secure storage (tokens, flags). Never SharedPreferences.
+  flutter_secure_storage: ^9.2.4
+  # Offline sync trigger
+  connectivity_plus: ^6.1.0
+  path_provider: ^2.1.5
+  uuid: ^4.5.1
+  crypto: ^3.0.6
+  # Identity provider (signup / login / OAuth / OTP)
+  supabase_flutter: ^2.8.0
+  url_launcher: ^6.3.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
