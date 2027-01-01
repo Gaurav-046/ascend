@@ -1,10 +1,12 @@
 -- ============================================================================
 -- Ascend · migration 0001 · foundation
--- Extensions, roles, enum types, XP curve helpers, updated_at trigger.
+-- Roles, enum types, XP curve helpers, updated_at trigger.
 -- Target: PostgreSQL 15+ (Supabase compatible). Plain PostgreSQL works too.
+--
+-- No extension is required: gen_random_uuid() is built into PostgreSQL 13+ and
+-- pgcrypto is already installed in the "extensions" schema on Supabase, so the
+-- migration does not need CREATE EXTENSION rights on a hosted project.
 -- ============================================================================
-
-create extension if not exists pgcrypto;
 
 -- ----------------------------------------------------------------------------
 -- Roles. Supabase already has these. Create them on a plain PostgreSQL server.
@@ -100,6 +102,7 @@ returns int
 language sql
 immutable
 strict
+set search_path = ''
 as $fn$
   select (
     round((150 + 1850 * (1 - exp(-(p_level - 1)::double precision / 15))) / 5) * 5
@@ -114,6 +117,7 @@ returns smallint
 language plpgsql
 immutable
 strict
+set search_path = ''
 as $fn$
 declare
   v_total bigint := 0;
@@ -142,6 +146,7 @@ returns public.rank_tier
 language sql
 immutable
 strict
+set search_path = ''
 as $fn$
   select (case
     when p_level >= 45 then 'S'
@@ -162,6 +167,7 @@ comment on function public.rank_from_level(int) is
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
+set search_path = ''
 as $fn$
 begin
   new.updated_at := now();

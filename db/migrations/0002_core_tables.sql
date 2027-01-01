@@ -35,11 +35,15 @@ create trigger users_set_updated_at
   for each row execute function public.set_updated_at();
 
 -- On Supabase, tie the profile row to the auth account.
+-- pg_catalog is used (not information_schema) because it still shows auth.users
+-- when the migration role has limited privileges on the auth schema.
 do $do$
 begin
   if exists (
-    select 1 from information_schema.tables
-    where table_schema = 'auth' and table_name = 'users'
+    select 1
+    from pg_catalog.pg_class c
+    join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'auth' and c.relname = 'users' and c.relkind in ('r', 'p')
   ) then
     alter table public.users
       add constraint users_id_auth_fkey

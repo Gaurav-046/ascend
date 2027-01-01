@@ -3,6 +3,10 @@
 .env.*
 app/env/*.json
 !app/env/*.example.json
+supabase/.env
+supabase/.env.*
+supabase/.temp/
+supabase/.branches/
 *.pem
 *.key
 *.p12

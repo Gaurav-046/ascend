@@ -28,6 +28,22 @@ grant execute on all functions in schema tests to authenticated, anon, service_r
 -- ===========================================================================
 -- A. Setup + curve helpers (as owner)
 -- ===========================================================================
+-- On Supabase, public.users.id references auth.users.id. Seed the two auth
+-- accounts first so this test also passes on a Supabase-like database.
+do $$
+begin
+  if exists (
+    select 1 from pg_catalog.pg_class c
+    join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'auth' and c.relname = 'users'
+  ) then
+    insert into auth.users (id)
+    values ('11111111-1111-1111-1111-111111111111'),
+           ('22222222-2222-2222-2222-222222222222')
+    on conflict (id) do nothing;
+  end if;
+end $$;
+
 insert into public.users (id, username, display_name, timezone) values
  ('11111111-1111-1111-1111-111111111111', 'hunter_a', 'Hunter A', 'Asia/Kolkata'),
  ('22222222-2222-2222-2222-222222222222', 'hunter_b', 'Hunter B', 'UTC');

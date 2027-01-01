@@ -7,6 +7,8 @@ Migrations, in order:
 
 | File | Contents |
 |---|---|
+The `db/migrations/` files are the source. The same SQL is copied to `supabase/migrations/` with timestamped names (`20261201000001_foundation.sql` … `20261201000007_ad_reward_hardening.sql`). Supabase applies the `supabase/migrations/` copy. Keep both in sync when you edit SQL.
+
 | `db/migrations/0001_foundation.sql` | Roles, enum types, `xp_cost()`, `level_from_xp()`, `rank_from_level()`, `set_updated_at()` |
 | `db/migrations/0002_core_tables.sql` | `users`, `workouts`, `exercises`, `quests`, `user_quests`, `workout_sessions`, `xp_events`, `user_stats`, `streaks` |
 | `db/migrations/0003_rewards_billing.sql` | `ad_reward_events`, `premium_balance`, `subscriptions` |
@@ -383,7 +385,9 @@ in generated columns with the exact Stage 1 curve. Spot checks from the test:
 ## 7. Running the migrations
 
 ```bash
-# Supabase: put files in supabase/migrations/ and run `supabase db push`.
+# Supabase: the same files are copied to supabase/migrations/ with timestamped
+# names (20261201000001_... to 20261201000007_...). Push to main and the
+# Supabase GitHub integration applies them. Local CLI: `supabase db push`.
 # Plain PostgreSQL:
 for f in db/migrations/000*.sql; do psql -v ON_ERROR_STOP=1 -d ascend -f "$f"; done
 

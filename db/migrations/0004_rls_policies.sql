@@ -163,13 +163,23 @@ grant select on public.xp_events,
                 public.subscriptions
   to authenticated;
 
+-- Trigger functions are never called by clients.
+revoke all on function public.set_updated_at() from public, anon, authenticated;
+
 -- Future tables in public follow the same closed default: no grants to anon
 -- or authenticated unless a migration adds them.
+-- Supabase sets its own default privileges for the postgres role (grant all to
+-- anon, authenticated, service_role). This revoke runs as the same role and
+-- overrides them, so new tables and functions start closed.
 alter default privileges in schema public
   revoke all on tables from anon, authenticated;
 alter default privileges in schema public
   revoke all on sequences from anon, authenticated;
 alter default privileges in schema public
+  revoke all on functions from public, anon, authenticated;
+alter default privileges in schema public
   grant all on tables to service_role;
 alter default privileges in schema public
   grant all on sequences to service_role;
+alter default privileges in schema public
+  grant execute on functions to service_role;
