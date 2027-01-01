@@ -2,7 +2,14 @@ name: Bootstrap Android platform files
 
 # Manual workflow: generates app/android/ with `flutter create` on a runner that
 # has the Flutter SDK, because the developer machine does not install Flutter.
-# Download the artifact, commit app/android, then the APK workflow can run.
+# It also:
+#   - sets the package / applicationId to app.ascend (--org app)
+#   - adds android.permission.INTERNET to the release manifest, because Flutter
+#     only adds it to the debug/profile manifests, and release builds need it
+#     to reach the API
+#   - makes sure minSdk is at least 23 (required by flutter_secure_storage)
+# Download the artifact, unzip it into app/, commit app/android, then the APK
+# workflow can run.
 
 on:
   workflow_dispatch:
@@ -27,11 +34,45 @@ jobs:
       - name: Generate Android platform folder
         working-directory: app
         run: |
-          flutter create --platforms=android .
+          flutter create --platforms=android --org app --project-name ascend .
           # flutter create adds a template widget test that points at MyApp.
           # This project uses AscendApp, so remove the template test.
           rm -f test/widget_test.dart
           ls -la android
+
+      - name: Show package name (must be app.ascend)
+        working-directory: app
+        run: |
+          grep -rn "applicationId" android/app/build.gradle* || true
+          grep -rn "namespace" android/app/build.gradle* || true
+
+      - name: Add INTERNET permission to the main manifest
+        working-directory: app
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("android/app/src/main/AndroidManifest.xml")
+          text = path.read_text()
+          perm = '<uses-permission android:name="android.permission.INTERNET"/>'
+          if "android.permission.INTERNET" in text:
+              print("INTERNET permission already present")
+          else:
+              text = text.replace("<application", perm + "\n    <application", 1)
+              path.write_text(text)
+              print("Added INTERNET permission")
+          print(path.read_text())
+          PY
+
+      - name: Ensure minSdk is at least 23
+        working-directory: app
+        run: |
+          if [ -f android/app/build.gradle.kts ]; then
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = maxOf(flutter.minSdkVersion, 23)/' android/app/build.gradle.kts
+            grep -n "minSdk" android/app/build.gradle.kts
+          else
+            sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion Math.max(flutter.minSdkVersion, 23)/' android/app/build.gradle
+            grep -n "minSdkVersion" android/app/build.gradle
+          fi
 
       - name: Upload app/android as an artifact
         uses: actions/upload-artifact@v4

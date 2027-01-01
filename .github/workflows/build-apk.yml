@@ -57,6 +57,7 @@ jobs:
           API_BASE_URL: ${{ secrets.API_BASE_URL }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          API_CERT_PINS: ${{ secrets.API_CERT_PINS }}
         run: |
           if [ -n "$API_BASE_URL" ] && [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_ANON_KEY" ]; then
             echo "Using GitHub Actions secrets for the build config."

@@ -87,7 +87,7 @@ Platform folders (`android/`, `ios/`) are not committed. Generate them once
 from `app/`:
 
 ```bash
-flutter create . --platforms=android,ios --org app.ascend --project-name ascend
+flutter create . --platforms=android --org app --project-name ascend
 ```
 
 Then set `minSdk` 23 (flutter_secure_storage) and add `uses-permission
@@ -351,7 +351,7 @@ creates a `Dio` or `HttpClient` directly.
 ## 9. Next steps to make it run
 
 1. Install Flutter 3.24+.
-2. In `app/`: `flutter create . --platforms=android,ios --org app.ascend --project-name ascend`
+2. In `app/`: `flutter create . --platforms=android --org app --project-name ascend`
    (keeps `lib/`, `pubspec.yaml`).
 3. `flutter pub get && flutter analyze` and fix anything the analyzer reports.
    This is the first real compile check; it was not possible in this

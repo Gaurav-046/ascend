@@ -142,7 +142,7 @@ jobs:
           if [ -d android ] || [ -d ios ]; then
             flutter build apk --release --obfuscate --split-debug-info=build/symbols/ci
           else
-            echo "No android/ or ios/ platform folder yet. Run 'flutter create . --platforms=android,ios --org app.ascend --project-name ascend' in app/ first."
+            echo "No android/ or ios/ platform folder yet. Run 'flutter create . --platforms=android --org app --project-name ascend' in app/ first."
           fi
 
   # ---------------------------------------------------------------------------
